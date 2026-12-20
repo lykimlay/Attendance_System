@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Attendance System</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --present: #16a34a;
+      --absent: #dc2626;
+      --late: #d97706;
+    }
+
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .container { max-width: 1000px; margin: 0 auto; }
+
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      margin-bottom: 24px; gap: 12px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; color: var(--primary); }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    .form-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    input, select, button {
+      padding: 10px 14px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.95rem;
+    }
+    input { flex: 1; min-width: 160px; }
+    button {
+      background: var(--primary); color: #fff; border: none; cursor: pointer; font-weight: 600;
+      transition: background 0.2s;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary { background: #475569; }
+    button.secondary:hover { background: #334155; }
+    button.danger { background: var(--absent); padding: 6px 10px; font-size: 0.85rem; }
+
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px; margin-bottom: 20px;
+    }
+    .stat-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+      padding: 14px; text-align: center;
+    }
+    .stat-box span { display: block; font-size: 1.5rem; font-weight: 700; margin-top: 4px; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { text-align: left; padding: 12px; border-bottom: 1px solid var(--border); }
+    th { background: #f1f5f9; font-weight: 600; color: var(--muted); }
+
+    .status-group { display: flex; gap: 6px; }
+    .status-btn {
+      padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border);
+      background: #fff; color: var(--text); font-weight: 500; cursor: pointer;
+    }
+    .status-btn.active.present { background: var(--present); color: #fff; border-color: var(--present); }
+    .status-btn.active.absent { background: var(--absent); color: #fff; border-color: var(--absent); }
+    .status-btn.active.late { background: var(--late); color: #fff; border-color: var(--late); }
+
+    @media (max-width: 600px) {
+      th, td { padding: 8px; font-size: 0.9rem; }
+      .status-group { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>Student Attendance System</h1>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <label for="attendanceDate"><strong>Date:</strong></label>
+      <input type="date" id="attendanceDate" />
+      <button class="secondary" onclick="exportCSV()">Export CSV</button>
+    </div>
+  </header>
+
+  <!-- Add Student Form -->
+  <div class="card">
+    <h3 style="margin-top:0;">Add New Student</h3>
+    <form class="form-row" onsubmit="addStudent(event)">
+      <input type="text" id="studentId" placeholder="Student ID (e.g. S001)" required />
+      <input type="text" id="studentName" placeholder="Full Name" required />
+      <input type="text" id="studentClass" placeholder="Class / Subject (e.g. CS-101)" required />
+      <button type="submit">+ Add Student</button>
+    </form>
+  </div>
+
+  <!-- Summary Counters -->
+  <div class="stats">
+    <div class="stat-box">Total Students <span id="totalCount">0</span></div>
+    <div class="stat-box" style="color:var(--present)">Present <span id="presentCount">0</span></div>
+    <div class="stat-box" style="color:var(--absent)">Absent <span id="absentCount">0</span></div>
+    <div class="stat-box" style="color:var(--late)">Late <span id="lateCount">0</span></div>
+  </div>
+
+  <!-- Attendance Table -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <h3 style="margin:0;">Daily Attendance Sheet</h3>
+      <input type="text" id="searchInput" placeholder="Search by name, ID, or class..." onkeyup="renderTable()" style="max-width:260px;" />
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Student Name</th>
+          <th>Class</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="studentTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  // Default sample data if storage is empty
+  let students = JSON.parse(localStorage.getItem('students')) || [
+    { id: 'S001', name: 'Sokha Chan', className: 'Web Dev 101' },
+    { id: 'S002', name: 'Dara Kim', className: 'Web Dev 101' },
+    { id: 'S003', name: 'Bopha Meas', className: 'Database Systems' }
+  ];
+
+  // Format: { "2026-12-20": { "S001": "Present", "S002": "Absent" } }
+  let attendanceRecords = JSON.parse(localStorage.getItem('attendanceRecords')) || {};
+
+  const dateInput = document.getElementById('attendanceDate');
+  dateInput.valueAsDate = new Date();
+  dateInput.addEventListener('change', renderTable);
+
+  function saveData() {
+    localStorage.setItem('students', JSON.stringify(students));
+    localStorage.setItem('attendanceRecords', JSON.stringify(attendanceRecords));
+  }
+
+  function addStudent(e) {
+    e.preventDefault();
+    const id = document.getElementById('studentId').value.trim();
+    const name = document.getElementById('studentName').value.trim();
+    const className = document.getElementById('studentClass').value.trim();
+
+    if (students.some(s => s.id.toLowerCase() === id.toLowerCase())) {
+      alert('Student ID already exists!');
+      return;
+    }
+
+    students.push({ id, name, className });
+    saveData();
+    e.target.reset();
+    renderTable();
+  }
+
+  function removeStudent(id) {
+    if (!confirm('Remove this student from the list?')) return;
+    students = students.filter(s => s.id !== id);
+    saveData();
+    renderTable();
+  }
+
+  function markStatus(studentId, status) {
+    const selectedDate = dateInput.value;
+    if (!attendanceRecords[selectedDate]) {
+      attendanceRecords[selectedDate] = {};
+    }
+    attendanceRecords[selectedDate][studentId] = status;
+    saveData();
+    renderTable();
+  }
+
+  function renderTable() {
+    const selectedDate = dateInput.value;
+    const query = document.getElementById('searchInput').value.toLowerCase();
+    const tbody = document.getElementById('studentTableBody');
+    const dayRecord = attendanceRecords[selectedDate] || {};
+
+    tbody.innerHTML = '';
+    let present = 0, absent = 0, late = 0;
+
+    const filtered = students.filter(s =>
+      s.name.toLowerCase().includes(query) ||
+      s.id.toLowerCase().includes(query) ||
+      s.className.toLowerCase().includes(query)
+    );
+
+    filtered.forEach(student => {
+      const status = dayRecord[student.id] || '';
+      if (status === 'Present') present++;
+      if (status === 'Absent') absent++;
+      if (status === 'Late') late++;
+
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><strong>${student.id}</strong></td>
+        <td>${student.name}</td>
+        <td>${student.className}</td>
+        <td>
+          <div class="status-group">
+            <button class="status-btn present ${status === 'Present' ? 'active' : ''}" onclick="markStatus('${student.id}', 'Present')">Present</button>
+            <button class="status-btn absent ${status === 'Absent' ? 'active' : ''}" onclick="markStatus('${student.id}', 'Absent')">Absent</button>
+            <button class="status-btn late ${status === 'Late' ? 'active' : ''}" onclick="markStatus('${student.id}', 'Late')">Late</button>
+          </div>
+        </td>
+        <td><button class="danger" onclick="removeStudent('${student.id}')">Delete</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    document.getElementById('totalCount').textContent = filtered.length;
+    document.getElementById('presentCount').textContent = present;
+    document.getElementById('absentCount').textContent = absent;
+    document.getElementById('lateCount').textContent = late;
+  }
+
+  function exportCSV() {
+    const selectedDate = dateInput.value;
+    const dayRecord = attendanceRecords[selectedDate] || {};
+    let csv = 'Date,Student ID,Full Name,Class,Status\n';
+
+    students.forEach(s => {
+      const status = dayRecord[s.id] || 'Unmarked';
+      csv += `"${selectedDate}","${s.id}","${s.name}","${s.className}","${status}"\n`;
+    });
+
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Attendance_${selectedDate}.csv`;
+    a.click();
+  }
+
+  renderTable();
+</script>
+
+</body>
+</html>
+
